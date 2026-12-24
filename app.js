@@ -14,6 +14,8 @@
   const btnNext = document.getElementById("lightbox-next");
 
   let photos = [];
+  let projectPhotosMap = new Map();
+  let activeCarousel = [];
   let currentIndex = -1;
   let lastFocusedEl = null;
   let touchStartX = 0;
@@ -101,7 +103,7 @@
 
       btn.appendChild(img);
       btn.appendChild(overlay);
-      btn.addEventListener("click", () => openLightbox(index, btn));
+      btn.addEventListener("click", () => openLightbox(item, btn));
 
       frag.appendChild(btn);
     });
@@ -116,28 +118,41 @@
   }
 
   function updateLightbox(index) {
-    const item = photos[index];
+    const item = activeCarousel[index];
     if (!item) return;
 
     currentIndex = index;
+    const total = activeCarousel.length;
+    const hasMultiple = total > 1;
+
     lightboxImg.src = item.full;
     lightboxImg.alt = item.building;
-    lightboxCounter.textContent = formatCounter(index, photos.length);
+    lightboxCounter.textContent = hasMultiple ? formatCounter(index, total) : "";
+    btnPrev.hidden = !hasMultiple;
+    btnNext.hidden = !hasMultiple;
     lightboxBuilding.textContent = item.building || "";
     lightboxCredit.textContent = item.credit || "";
     lightboxYear.textContent = item.year || "";
     lightboxDescription.textContent = item.description || "";
 
-    // Preload adjacent photos for instant stepping
-    const nextItem = photos[(index + 1) % photos.length];
-    const prevItem = photos[(index - 1 + photos.length) % photos.length];
-    if (nextItem) new Image().src = nextItem.full;
-    if (prevItem) new Image().src = prevItem.full;
+    // Preload adjacent project photos for instant stepping
+    if (hasMultiple) {
+      const nextItem = activeCarousel[(index + 1) % total];
+      const prevItem = activeCarousel[(index - 1 + total) % total];
+      if (nextItem) new Image().src = nextItem.full;
+      if (prevItem) new Image().src = prevItem.full;
+    }
   }
 
-  function openLightbox(index, triggerEl) {
+  function openLightbox(item, triggerEl) {
     lastFocusedEl = triggerEl || document.activeElement;
-    updateLightbox(index);
+    const key = item.project || item.id;
+    activeCarousel = projectPhotosMap.get(key) || [item];
+    const startIndex = Math.max(
+      0,
+      activeCarousel.findIndex((p) => p.id === item.id)
+    );
+    updateLightbox(startIndex);
     lightboxEl.classList.add("is-open");
     lightboxEl.setAttribute("aria-hidden", "false");
     document.body.classList.add("lightbox-open");
@@ -154,8 +169,8 @@
   }
 
   function step(delta) {
-    if (!photos.length) return;
-    const next = (currentIndex + delta + photos.length) % photos.length;
+    if (activeCarousel.length <= 1) return;
+    const next = (currentIndex + delta + activeCarousel.length) % activeCarousel.length;
     updateLightbox(next);
   }
 
@@ -301,6 +316,12 @@
 
       if (photosRes.ok) {
         const rawPhotos = await photosRes.json();
+        projectPhotosMap = new Map();
+        rawPhotos.forEach((item) => {
+          const key = item.project || item.id;
+          if (!projectPhotosMap.has(key)) projectPhotosMap.set(key, []);
+          projectPhotosMap.get(key).push(item);
+        });
         photos = getSessionOrderedPhotos(rawPhotos);
         renderGrid(photos);
       }

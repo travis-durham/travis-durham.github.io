@@ -270,6 +270,12 @@ button:focus-visible {
   justify-self: center;
 }
 
+.lightbox-nav[hidden] {
+  visibility: hidden;
+  pointer-events: none;
+  display: inline-flex;
+}
+
 .lightbox-figure {
   margin: 0;
   height: 100%;
