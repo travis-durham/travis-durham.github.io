@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -42,8 +43,12 @@ def safe_name(name: str) -> str:
 
 def api_get_json(url: str) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": "tda-site-sync/1.0"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"HTTP {exc.code}: {body[:500]}") from exc
 
 
 def download_file(url: str, dest: Path):
@@ -61,6 +66,8 @@ def list_children(folder_id: str, api_key: str) -> list[dict]:
             "q": f"'{folder_id}' in parents and trashed = false",
             "fields": "nextPageToken,files(id,name,mimeType,modifiedTime)",
             "pageSize": "100",
+            "supportsAllDrives": "true",
+            "includeItemsFromAllDrives": "true",
             "key": api_key,
         }
         if page_token:
