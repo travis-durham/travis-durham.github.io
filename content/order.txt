@@ -1,0 +1,12 @@
+# Controls the order projects appear across the grid.
+# Any new folders added to content/photos/ are automatically included after these.
+basin-burger-house
+tx-panhandle-barn
+wildcat-oil-tools
+sibley-nature-center
+alamo-junior-high-school
+dingus-ranch-house
+town-square-office-building
+ecisd-elementary-school
+small-residence
+big-spring-lease-spaces

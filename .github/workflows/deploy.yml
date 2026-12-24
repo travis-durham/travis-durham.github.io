@@ -1,0 +1,67 @@
+name: Build and Deploy Portfolio
+
+on:
+  push:
+    branches: ["main"]
+  schedule:
+    # Sync Google Drive and rebuild daily at 12:00 UTC (6:00 AM CT)
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install image optimizer
+        run: pip install --quiet pillow pillow-heif
+
+      - name: Sync portfolio from Google Drive (single source of truth)
+        env:
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID || '1h_PLsAaABf-eD3_dK8Dm3MY1Y9VHM1V9' }}
+          GDRIVE_API_KEY: ${{ secrets.GDRIVE_API_KEY }}
+        run: python3 scripts/sync_gdrive.py
+
+      - name: Optimize photos and build gallery manifest
+        run: python3 scripts/build.py
+
+      - name: Stage static site bundle
+        run: |
+          mkdir -p _site
+          cp index.html styles.css app.js site.json CNAME _site/
+          cp -R assets data _site/
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

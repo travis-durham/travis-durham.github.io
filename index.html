@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Travis Durham Architect</title>
+  <meta name="description" content="Architecture portfolio of Travis Durham Architect, Midland, Texas.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body id="top">
+  <div class="page">
+    <header class="site-header">
+      <a href="#top" class="logo-link" aria-label="Travis Durham Architect">
+        <img
+          src="assets/logo.png"
+          alt="Travis Durham Architect"
+          class="site-logo"
+          width="1346"
+          height="207"
+        >
+      </a>
+    </header>
+
+    <main aria-label="Selected Works">
+      <div id="photo-grid" class="photo-grid" role="list"></div>
+    </main>
+
+    <footer class="site-footer" aria-label="Contact Information">
+      <address id="contact-info" class="contact-info">
+        <span class="contact-line">1306 G West Wall Street</span>
+        <span class="contact-line">Midland, Texas 79701</span>
+        <span class="contact-line">p <a href="tel:+14326853997">432.685.3997</a></span>
+        <span class="contact-line">f 432.685.0525</span>
+        <span class="contact-line"><a href="mailto:tdurham@travisdurham.com">tdurham@travisdurham.com</a></span>
+      </address>
+    </footer>
+  </div>
+
+  <!-- Minimal Grayscale Lightbox -->
+  <div
+    id="lightbox"
+    class="lightbox"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
+    aria-labelledby="lightbox-building"
+  >
+    <div class="lightbox-topbar">
+      <span id="lightbox-counter" class="lightbox-counter"></span>
+      <button
+        type="button"
+        id="lightbox-close"
+        class="lightbox-btn lightbox-close"
+        aria-label="Close image"
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="lightbox-stage">
+      <button
+        type="button"
+        id="lightbox-prev"
+        class="lightbox-btn lightbox-nav lightbox-prev"
+        aria-label="Previous photo"
+      >
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+        </svg>
+      </button>
+
+      <figure class="lightbox-figure">
+        <div class="lightbox-img-wrap">
+          <img id="lightbox-img" class="lightbox-img" src="" alt="">
+        </div>
+        <figcaption class="lightbox-caption">
+          <div class="lightbox-meta">
+            <div id="lightbox-building" class="caption-building"></div>
+            <div id="lightbox-credit" class="caption-credit"></div>
+            <div id="lightbox-year" class="caption-year"></div>
+          </div>
+          <p id="lightbox-description" class="caption-description"></p>
+        </figcaption>
+      </figure>
+
+      <button
+        type="button"
+        id="lightbox-next"
+        class="lightbox-btn lightbox-nav lightbox-next"
+        aria-label="Next photo"
+      >
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
