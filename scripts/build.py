@@ -9,7 +9,9 @@ data/photos.json for the static portfolio grid.
 Works locally on macOS (via built-in `sips`) and on Linux/CI (via Pillow).
 """
 
+import datetime
 import hashlib
+import html
 import json
 import os
 import re
@@ -17,6 +19,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 try:
     from PIL import Image, ImageOps
@@ -35,6 +38,9 @@ THUMBS_DIR = ROOT / "assets" / "thumbs"
 FULL_DIR = ROOT / "assets" / "full"
 DATA_OUT = ROOT / "data" / "photos.json"
 ORDER_FILE = ROOT / "content" / "order.txt"
+SITE_JSON = ROOT / "site.json"
+INDEX_HTML = ROOT / "index.html"
+SITEMAP_XML = ROOT / "sitemap.xml"
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".heic"}
 DEFAULT_CREDIT = "Travis Durham Architect"
@@ -256,7 +262,167 @@ def build():
                 existing.unlink()
 
     DATA_OUT.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    update_seo(projects, manifest)
     print(f"Built {len(manifest)} photos across {len(projects)} projects -> {DATA_OUT}")
+
+
+def replace_block(content: str, start_marker: str, end_marker: str, replacement: str) -> str:
+    pattern = re.compile(
+        re.escape(start_marker) + r".*?" + re.escape(end_marker),
+        re.DOTALL,
+    )
+    return pattern.sub(lambda _: f"{start_marker}\n{replacement}\n  {end_marker}", content, count=1)
+
+
+def update_seo(projects: list[dict], manifest: list[dict]):
+    """Generate sitemap.xml and refresh JSON-LD, OG image, and <noscript> SEO in index.html."""
+    site = json.loads(SITE_JSON.read_text(encoding="utf-8")) if SITE_JSON.exists() else {}
+    domain = site.get("domain", "travisdurham.com").strip("/")
+    base_url = f"https://{domain}"
+    contact = site.get("contact", {})
+
+    # 1. Generate sitemap.xml with image sitemap entries
+    today = datetime.date.today().isoformat()
+    img_tags = []
+    for item in manifest:
+        loc = xml_escape(f"{base_url}/{item['full']}")
+        title_parts = [item["building"], item["credit"], item["year"]]
+        title = xml_escape(" — ".join(p for p in title_parts if p))
+        caption = xml_escape(item["description"]) if item.get("description") else title
+        img_tags.append(
+            f"    <image:image>\n"
+            f"      <image:loc>{loc}</image:loc>\n"
+            f"      <image:title>{title}</image:title>\n"
+            f"      <image:caption>{caption}</image:caption>\n"
+            f"    </image:image>"
+        )
+
+    sitemap = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n'
+        '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
+        "  <url>\n"
+        f"    <loc>{base_url}/</loc>\n"
+        f"    <lastmod>{today}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>1.0</priority>\n"
+        + "\n".join(img_tags)
+        + "\n  </url>\n"
+        "</urlset>\n"
+    )
+    SITEMAP_XML.write_text(sitemap, encoding="utf-8")
+
+    if not INDEX_HTML.exists():
+        return
+
+    index_text = INDEX_HTML.read_text(encoding="utf-8")
+
+    # 2. OG / Twitter hero image (first portfolio image)
+    hero_url = f"{base_url}/{manifest[0]['full']}" if manifest else f"{base_url}/assets/logo.png"
+    og_block = (
+        f'  <meta property="og:image" content="{html.escape(hero_url)}">\n'
+        f'  <meta name="twitter:image" content="{html.escape(hero_url)}">'
+    )
+    index_text = replace_block(index_text, "<!-- OG_IMAGE_START -->", "<!-- OG_IMAGE_END -->", og_block)
+
+    # 3. JSON-LD Architect + ImageGallery structured data
+    contact_points = []
+    if contact.get("phone"):
+        contact_points.append({
+            "@type": "ContactPoint",
+            "telephone": f"+1-{contact['phone'].replace('.', '-')}",
+            "contactType": "office",
+        })
+    if contact.get("mobile"):
+        contact_points.append({
+            "@type": "ContactPoint",
+            "telephone": f"+1-{contact['mobile'].replace('.', '-')}",
+            "contactType": "mobile",
+        })
+
+    # Deduplicate project summary entries for structured data
+    seen_proj = set()
+    works = []
+    for item in manifest:
+        if item["project"] in seen_proj:
+            continue
+        seen_proj.add(item["project"])
+        work = {
+            "@type": "CreativeWork",
+            "name": item["building"],
+            "creator": item["credit"] or site.get("firm", "Travis Durham Architect"),
+            "image": f"{base_url}/{item['full']}",
+        }
+        if item.get("year"):
+            work["dateCreated"] = item["year"]
+        if item.get("description"):
+            work["description"] = item["description"]
+        works.append(work)
+
+    schema = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": ["Architect", "LocalBusiness"],
+                "@id": f"{base_url}/#firm",
+                "name": site.get("firm", "Travis Durham Architect"),
+                "url": f"{base_url}/",
+                "logo": f"{base_url}/{site.get('logo', 'assets/logo.png')}",
+                "image": hero_url,
+                "description": (
+                    "Architecture studio in Midland, Texas designing commercial, civic, "
+                    "educational, ranch, and residential buildings across West Texas."
+                ),
+                "email": contact.get("email", ""),
+                "telephone": f"+1-{contact['phone'].replace('.', '-')}" if contact.get("phone") else "",
+                "faxNumber": f"+1-{contact['fax'].replace('.', '-')}" if contact.get("fax") else "",
+                "address": {
+                    "@type": "PostalAddress",
+                    "streetAddress": contact.get("addressLine1", "1306 G West Wall Street"),
+                    "addressLocality": "Midland",
+                    "addressRegion": "TX",
+                    "postalCode": "79701",
+                    "addressCountry": "US",
+                },
+                "areaServed": ["Midland, TX", "Odessa, TX", "Permian Basin", "West Texas"],
+                "contactPoint": contact_points,
+            },
+            {
+                "@type": "CollectionPage",
+                "@id": f"{base_url}/#portfolio",
+                "name": "Selected Works — Travis Durham Architect",
+                "url": f"{base_url}/",
+                "about": {"@id": f"{base_url}/#firm"},
+                "hasPart": works,
+            },
+        ],
+    }
+
+    jsonld_block = (
+        '  <script type="application/ld+json">\n'
+        + json.dumps(schema, indent=2, ensure_ascii=False)
+        + "\n  </script>"
+    )
+    index_text = replace_block(index_text, "<!-- SEO_JSONLD_START -->", "<!-- SEO_JSONLD_END -->", jsonld_block)
+
+    # 4. Semantic <noscript> gallery for non-JS crawlers / fallback
+    ns_items = []
+    for item in manifest:
+        caption = " — ".join(p for p in [item["building"], item["credit"], item["year"]] if p)
+        ns_items.append(
+            f'          <figure><img src="{html.escape(item["thumb"])}" alt="{html.escape(item["building"])}">'
+            f'<figcaption>{html.escape(caption)}</figcaption></figure>'
+        )
+    noscript_block = (
+        "      <noscript>\n"
+        '        <div class="photo-grid">\n'
+        + "\n".join(ns_items)
+        + "\n        </div>\n"
+        "      </noscript>"
+    )
+    index_text = replace_block(index_text, "<!-- SEO_NOSCRIPT_START -->", "<!-- SEO_NOSCRIPT_END -->", noscript_block)
+
+    INDEX_HTML.write_text(index_text, encoding="utf-8")
 
 
 if __name__ == "__main__":

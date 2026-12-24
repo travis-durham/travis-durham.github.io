@@ -44,7 +44,7 @@ jobs:
       - name: Stage static site bundle
         run: |
           mkdir -p _site
-          cp index.html styles.css app.js site.json CNAME _site/
+          cp index.html styles.css app.js site.json CNAME robots.txt sitemap.xml _site/
           cp -R assets data _site/
 
       - name: Setup Pages
