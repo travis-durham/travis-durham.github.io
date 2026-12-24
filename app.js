@@ -37,6 +37,12 @@
         `<span class="contact-line">p <a href="tel:${escapeHtml(digits)}">${escapeHtml(c.phone)}</a></span>`
       );
     }
+    if (c.mobile) {
+      const digits = c.mobile.replace(/[^0-9+]/g, "");
+      lines.push(
+        `<span class="contact-line">m <a href="tel:${escapeHtml(digits)}">${escapeHtml(c.mobile)}</a></span>`
+      );
+    }
     if (c.fax) {
       lines.push(`<span class="contact-line">f ${escapeHtml(c.fax)}</span>`);
     }
